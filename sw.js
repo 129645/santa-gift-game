@@ -1,7 +1,7 @@
 /* 讓遊戲開過一次之後，沒有網路也能玩。更新遊戲時把 VERSION 改一個新的數字。 */
-const VERSION = 'santa-gift-v1';
+const VERSION = 'santa-gift-v2';
 const FILES = [
-  './', 'index.html', 'css/style.css?v=1', 'js/game.js?v=1', 'manifest.webmanifest',
+  './', 'index.html', 'css/style.css?v=2', 'js/game.js?v=2', 'manifest.webmanifest',
   'icon-180.png', 'icon-192.png', 'icon-512.png',
   'assets/img/cover.webp', 'assets/img/sleigh.webp', 'assets/img/santa-sleigh.webp', 'assets/img/santa.webp',
   'assets/img/route.webp', 'assets/img/tree.webp',

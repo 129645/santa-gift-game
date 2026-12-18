@@ -263,6 +263,28 @@ img{-webkit-user-drag:none;user-select:none}
 
 /* ---------- 雪花 ---------- */
 .snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+/* 白色遮罩（老師設定裡打開）：蓋住背景，題目、選項、放答案的地方在它上面 */
+.veil{position:absolute;inset:0;z-index:1;pointer-events:none;background:rgba(255,255,255,var(--veil-a,.9));display:none}
+html.mask-on .veil{display:block}
+.veil.tree-veil{background:none}
+.veil.tree-veil svg{display:block}
+.veil-fill{fill-opacity:var(--veil-a,.9)}
+/* 第一關：雪橇和麋鹿也蓋上白紗（照雪橇圖的形狀），禮物和空位在上面保持清楚 */
+.sleigh-veil{position:absolute;inset:0;pointer-events:none;display:none;background:#fff;opacity:var(--veil-a,.9);
+  -webkit-mask:url(../assets/img/sleigh.webp) center/100% 100% no-repeat;mask:url(../assets/img/sleigh.webp) center/100% 100% no-repeat}
+html.mask-on .sleigh-veil{display:block}
+/* 「再看一次」的深色卡片上：雪橇淡進卡片底色，不變成白色剪影 */
+html.mask-on .card.peek .sleigh-veil{display:none}
+html.mask-on .card.peek .sleigh-img{opacity:calc(1 - var(--veil-a,.9))}
+/* 第二關：聖誕老公公移到白紗下面 */
+html.mask-on .santa{z-index:0}
+/* 遊戲中的遮罩按鈕 */
+.icon-btn.mask-btn{width:auto;border-radius:999px;padding:0 .9em;font-weight:900;font-size:clamp(13px,2.3vmin,17px);color:var(--gold-light);white-space:nowrap;letter-spacing:.05em}
+.icon-btn.mask-btn.on{background:linear-gradient(180deg,#fff2b8,#d4af37);color:var(--ink);border-color:#fff4c9}
+.s3-body{z-index:2}
+/* 遮罩打開時背景變白，淡黃色的虛線空位改成深金色才看得清楚 */
+html.mask-on .pslot::before,html.mask-on .zone.spot{border-color:#a8781f;background:rgba(168,120,31,.12)}
+html.mask-on .zone.spot.done{border-color:transparent;background:none}
 
 /* ---------- 請轉橫 ---------- */
 #rotate{display:none;position:fixed;inset:0;z-index:200;flex-direction:column;align-items:center;justify-content:center;gap:24px;

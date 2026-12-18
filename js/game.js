@@ -48,11 +48,18 @@
 
   /* ================= 設定（存在這台裝置） ================= */
   const KEY = 'santa-gift-settings-v1';
-  const settings = Object.assign({ level: 1, mode: 'look', music: true, voice: true, motion: true }, readJSON(KEY));
+  const settings = Object.assign({ level: 1, mode: 'look', music: true, voice: true, motion: true, mask: false, maskLevel: 90 }, readJSON(KEY));
   settings.level = clamp(Number(settings.level) || 1, 1, 5);
+  if (![70, 80, 90, 95].includes(settings.maskLevel)) settings.maskLevel = 90;
   function readJSON(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
-  function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) { /* 無法儲存時照常遊玩 */ } applyMotion(); }
-  function applyMotion() { document.documentElement.classList.toggle('no-motion', !settings.motion); }
+  function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) { /* 無法儲存時照常遊玩 */ } applyPrefs(); }
+  function applyPrefs() {
+    document.documentElement.classList.toggle('no-motion', !settings.motion);
+    document.documentElement.classList.toggle('mask-on', !!settings.mask); // 白色遮罩
+    document.documentElement.style.setProperty('--veil-a', settings.maskLevel / 100); // 遮罩濃度
+  }
+  // 白色遮罩：蓋在背景上面、題目／選項／放答案的地方下面（只有打開遮罩時才看得到）
+  const veil = () => h('div', { class: 'veil', 'aria-hidden': 'true' });
 
   /* ================= 5 級難度 ================= */
   // s1：第一關雪橇上的禮物數；s2：第二關泡泡裡的禮物數；orn/gifts：第三關掛飾與樹下禮物數
@@ -271,6 +278,9 @@
         row('背景音樂', seg([[true, '開'], [false, '關']], settings.music, v => Sound.setMusic(v))),
         row('語音朗讀', seg([[true, '開'], [false, '關']], settings.voice, v => { settings.voice = v; if (!v) hush(); })),
         row('動畫與雪花', seg([[true, '開'], [false, '關']], settings.motion, v => { settings.motion = v; })),
+        row('白色遮罩', seg([[true, '開'], [false, '關']], settings.mask, v => { settings.mask = v; }),
+          '打開後，題目、選項和放答案的地方以外，都會蓋上一層白紗，減少分心。遊戲中也能按上方的「遮罩」按鈕隨時開關。'),
+        row('遮罩濃度', seg([70, 80, 90, 95].map(n => [n, n + '%']), settings.maskLevel, v => { settings.maskLevel = v; }), '數字越大，背景越白。'),
         row('直接跳到', h('div', { class: 'jump' }, [1, 2, 3].map(n => h('button', { class: 'btn-wine', text: `第${CN[n]}關`,
           onclick: () => { m.remove(); Sound.unlock(); goFullscreen(); startStage(n); } }))), '方便單獨練習某一關。'));
     }
@@ -280,6 +290,14 @@
   function confirmHome() {
     const m = modal(h('div', { class: 'card' }, h('h2', { class: 'gold-text', text: '要回到封面嗎？' }), h('p', { text: '這一關要重新開始喔。' }),
       h('div', { class: 'btn-row' }, h('button', { class: 'btn-wine', text: '繼續玩', onclick: () => m.remove() }), h('button', { class: 'btn-gold', text: '回到封面', onclick: renderCover }))));
+  }
+  // 遊戲中隨時開關白色遮罩
+  function maskBtn() {
+    const b = h('button', { class: 'icon-btn mask-btn', 'aria-label': '白色遮罩開關' });
+    const draw = () => { b.textContent = settings.mask ? '遮罩：開' : '遮罩：關'; b.classList.toggle('on', !!settings.mask); b.setAttribute('aria-pressed', String(!!settings.mask)); };
+    b.addEventListener('click', () => { settings.mask = !settings.mask; saveSettings(); draw(); });
+    draw();
+    return b;
   }
   function musicBtn() {
     const b = h('button', { class: 'icon-btn', 'aria-label': '背景音樂開關' });
@@ -300,7 +318,7 @@
         h('button', { class: 'icon-btn', 'aria-label': '回到封面', html: ICON_HOME, onclick: confirmHome }),
         h('div', { class: 'bar-title' }, h('span', { class: 'badge', text: `第${CN[n]}關` }), nameEl),
         h('div', { class: 'prog', 'aria-label': '進度' }, total ? dots : progText),
-        musicBtn()),
+        maskBtn(), musicBtn()),
       scene);
     show(el);
     const sayEl = h('div', { class: 'say', 'aria-live': 'polite' });
@@ -387,7 +405,7 @@
     if (gifts) gifts.forEach((g, i) => { const s = h('div', { class: 'pgift' }, h('img', { src: GIFTS[g], alt: GIFT_NAMES[g] })); place(s, pos[i]); giftLayer.append(s); });
     const slots = [];
     if (slotMode !== 'none') for (let i = 0; i < n; i++) { const s = h('div', { class: 'pslot' }); place(s, pos[i]); slotLayer.append(s); slots.push(s); }
-    const el = h('div', { class: 'sleigh-box' }, h('img', { class: 'sleigh-img', src: IMG + 'sleigh.webp', alt: '雪橇' }), giftLayer, slotLayer);
+    const el = h('div', { class: 'sleigh-box' }, h('img', { class: 'sleigh-img', src: IMG + 'sleigh.webp', alt: '雪橇' }), h('div', { class: 'sleigh-veil', 'aria-hidden': 'true' }), giftLayer, slotLayer);
     return { el, slots, giftLayer, slotLayer };
   }
   function nightBg() {
@@ -411,7 +429,7 @@
     Sound.play('carol');
     const lv = LEVELS[settings.level - 1], memory = settings.mode === 'memory';
     const area = h('div', { class: 's1-area' });
-    S.scene.append(nightBg(), snowLayer(36), area);
+    S.scene.append(nightBg(), snowLayer(36), veil(), area);
     let round = 0, lastKey = '', target = null, picker = null, locked = true, q = null, a = null;
     const tray = giftTray(g => { if (!locked && picker) picker.tap(g); });
     const again = h('button', { class: 'btn-wine again', text: '再看一次', hidden: true, onclick: lookAgain });
@@ -492,7 +510,7 @@
     const stars = STOPS.map(x => { const s = h('div', { class: 'stop-star', html: STAR }); s.style.left = pct(x + .048); s.style.top = pct(STOP_Y - .035); route.append(s); return s; });
     const santa = h('img', { class: 'santa', src: IMG + 'santa.webp', alt: '聖誕老公公' });
     const bubble = h('div', { class: 'bubble', 'aria-label': '聖誕老公公想送的禮物' });
-    S.scene.append(route, santa, bubble);
+    S.scene.append(route, veil(), santa, bubble);
     const bagSlots = h('div', { class: 'bag-slots' });
     const tray = giftTray(g => { if (!locked && picker) picker.tap(g); });
     const again = h('button', { class: 'btn-wine again', text: '再看一次', hidden: true, onclick: lookAgain });
@@ -625,8 +643,21 @@
     Object.assign(n.style, { left: pct(x - SPOT_W / 2), width: pct(SPOT_W), bottom: pct(1 - b), height: pct(SPOT_H), zIndex: s === 0 || s === 3 ? 4 : 3 });
     return n;
   }
+  // 第三關的白色遮罩：照樹的形狀挖空，只把房間（窗戶、壁爐、地板）遮淡
+  const TREE_HOLE = 'M361 12 L384 30 L387 42 L392 54 L395 66 L403 78 L411 90 L421 102 L430 114 L443 126 L444 138 L444 150 L456 162 L473 174 L482 186 L482 198 L482 210 L468 222 L485 234 L493 246 L515 258 L520 270 L520 282 L520 294 L499 306 L506 318 L529 330 L531 342 L554 354 L556 366 L556 378 L556 390 L523 402 L541 414 L557 426 L562 438 L576 450 L598 462 L598 474 L598 486 L598 498 L570 510 L573 522 L587 534 L601 546 L615 558 L633 570 L633 582 L633 594 L632 606 L600 618 L609 630 L611 642 L627 654 L672 666 L674 678 L674 690 L674 702 L647 714 L634 726 L626 738 L649 750 L649 762 L673 774 L691 786 L691 798 L691 810 L691 822 L662 834 L611 846 L611 858 L591 872 L138 872 L118 858 L114 846 L66 834 L27 822 L25 810 L25 798 L25 786 L36 774 L50 762 L62 750 L74 738 L67 726 L47 714 L43 702 L43 690 L43 678 L62 666 L79 654 L95 642 L115 630 L123 618 L90 606 L87 594 L87 582 L87 570 L98 558 L115 546 L130 534 L145 522 L156 510 L124 498 L124 486 L124 474 L124 462 L145 450 L165 438 L168 426 L185 414 L188 402 L164 390 L164 378 L164 366 L169 354 L199 342 L199 330 L219 318 L227 306 L204 294 L204 282 L204 270 L204 258 L234 246 L238 234 L259 222 L240 210 L240 198 L240 186 L251 174 L278 162 L281 150 L281 138 L284 126 L298 114 L307 102 L315 90 L323 78 L331 66 L334 54 L338 42 L342 30Z';
+  const POT_HOLE = 'M322 830 L400 830 L404 872 L482 876 L470 950 L462 1048 L258 1048 L250 950 L240 876 L318 872Z';
+  let veilId = 0;
+  function treeVeil() {
+    const id = 'tv' + (++veilId);
+    return h('div', { class: 'veil tree-veil', 'aria-hidden': 'true', html:
+      `<svg viewBox="0 0 720 1060" preserveAspectRatio="none" width="100%" height="100%"><defs>` +
+      `<filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7"/></filter>` +
+      `<mask id="${id}m" maskUnits="userSpaceOnUse" x="-40" y="-40" width="800" height="1140"><rect x="-40" y="-40" width="800" height="1140" fill="#fff"/>` +
+      `<g filter="url(#${id}b)"><path d="${TREE_HOLE}"/><path d="${POT_HOLE}"/></g></mask></defs>` +
+      `<rect class="veil-fill" x="-40" y="-40" width="800" height="1140" fill="#fff" mask="url(#${id}m)"/></svg>` });
+  }
   function treeBox(model, blank) {
-    const el = h('div', { class: 'tree-box' }, h('img', { class: 'tree-img', src: IMG + 'tree.webp', alt: blank ? '還沒布置的聖誕樹' : '布置好的聖誕樹（題目）' }),
+    const el = h('div', { class: 'tree-box' }, h('img', { class: 'tree-img', src: IMG + 'tree.webp', alt: blank ? '還沒布置的聖誕樹' : '布置好的聖誕樹（題目）' }), treeVeil(),
       h('span', { class: 'tree-tag' + (blank ? ' mine' : ''), text: blank ? '你的聖誕樹' : '照這棵樹布置' }));
     const nodes = {};
     if (!blank) { for (const k in model) { const n = itemNode(k, model[k], false); el.append(n); nodes[k] = { item: n }; } return { el, nodes }; }
@@ -662,7 +693,7 @@
     const btns = items.map(it => h('button', { class: 'item-btn', 'aria-label': nameOf(it) }, h('img', { src: srcOf(it), alt: '' })));
     const body = h('div', { class: 's3-body' }, h('div', { class: 'trees' }, left.el, right.el),
       h('div', { class: 'tray3' }, btns.slice(0, 10), h('div', { class: 'sep' }), btns.slice(10)));
-    S.scene.append(body);
+    S.scene.append(veil(), body);
     const filled = new Set();
     let selItem = -1, selKey = null, wrong = 0, locked = true, suppressClick = false;
     const keyOfItem = i => keys.find(k => model[k].kind === items[i].kind && model[k].id === items[i].id);
@@ -830,7 +861,7 @@
     }))).then(() => new Promise(r => setTimeout(r, 200)));
   }
   document.body.insertAdjacentHTML('afterbegin', DEFS);
-  applyMotion();
+  applyPrefs();
   Sound.init();
   preload().then(renderCover);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || /[?&]sw\b/.test(location.search))) { // 本機測試時加 ?sw 才啟用
